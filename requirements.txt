@@ -5,3 +5,4 @@ streamlit-elements==0.1.0
 streamlit-aggrid==1.2.1.post2
 numpy==2.4.4
 pyarrow==23.0.1
+psycopg[binary]>=3.2,<4

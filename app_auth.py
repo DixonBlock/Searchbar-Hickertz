@@ -9,6 +9,16 @@ from streamlit.errors import StreamlitSecretNotFoundError
 
 def require_login() -> None:
     try:
+        team_config = st.secrets.get("team_auth")
+    except StreamlitSecretNotFoundError:
+        team_config = None
+    if team_config is not None:
+        from team_auth import require_team_login
+
+        require_team_login(team_config)
+        return
+
+    try:
         config = st.secrets["app_auth"]
         username = config["username"]
         salt = bytes.fromhex(config["salt"])
