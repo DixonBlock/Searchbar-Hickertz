@@ -19,7 +19,10 @@ from st_aggrid import (
     JsCode,
 )
 
+from app_auth import require_login
+
 st.set_page_config(page_title="Quick Search", page_icon="🧀", layout="wide")
+require_login()
 
 st.markdown("""
 <link rel="manifest" href="manifest.json">
