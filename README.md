@@ -41,7 +41,7 @@ The GitHub repository is public. Files committed there, including
 ## Configure team sign-in
 
 Team sign-in uses the private Hickertz **App Access** database. Set each approved
-user's **Email** and **State** to their email and `Active`. Connect a dedicated
+user's **Email** and start their **State** at `Inactive`. Connect a dedicated
 Notion integration with read and update access to App Access. Apply
 `auth_schema.sql` once to a persistent PostgreSQL database and give the app
 account read and write access to the resulting table.
@@ -67,19 +67,23 @@ smtp_password = "REPLACE_IN_STREAMLIT_SECRETS"
 With this section configured, team authentication replaces the owner sign-in.
 First-time users click **Set up my password** and choose a password from the
 emailed link. Five consecutive failures lock the account and send a reset link.
-Links expire after 20 minutes. The app rejects expired links and updates a
-locked account to **Recovery expired** when it next checks that account. For an
-immediate status update while nobody is using the app, run the reconciliation
-command below every minute from a scheduled host with the same secrets.
+Links expire after 20 minutes. The app rejects expired links and sets the
+account to **Disabled** when it next checks that account.
 
-**Active** means the account can sign in. Use **Inactive** for disabled or
-retired accounts. Signing in or out does not change either state.
+- **Active** means the account has a signed-in browser session.
+- **Inactive** means the account is offline and can sign in.
+- **Locked** means five consecutive failures triggered a password reset window.
+- **Disabled** means an administrator disabled the account or the recovery
+  window expired. An administrator can set the state to **Inactive** to
+  restore access. The next check clears the old lock and reset link.
 
-An administrator can set a **Locked** or **Recovery expired** account to
-**Active** in Notion to restore access.
-The next app check resets the attempt count and invalidates the previous
-link. This restores access with the existing password. Notion should restrict
-who can edit App Access because those editors control sign-in eligibility.
+Users can sign in from several browsers. Signing out of the last connected
+session sets the account to **Inactive**. A disconnected browser stops counting
+as present after two minutes. Each session expires after six hours without app
+interaction. Background presence checks do not extend the session. To update Notion when
+nobody is using the app, run the reconciliation command every minute from a
+scheduled host with the same secrets. Reapply the idempotent
+`auth_schema.sql` if upgrading from an earlier version of team authentication.
 
 ```bash
 python -m team_auth

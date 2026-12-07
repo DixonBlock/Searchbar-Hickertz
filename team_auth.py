@@ -25,6 +25,9 @@ def _token_hash(token):
     return hashlib.sha256(token.encode()).digest()
 
 
+SIGN_IN_STATES = ("Active", "Inactive")
+
+
 class TeamAuth:
     def __init__(self, config):
         self.config = config
@@ -99,14 +102,14 @@ class TeamAuth:
         state = self._state(page)
         if record["failures"] < 5:
             return state
-        if state == "Active" and not record["lock_pending"]:
+        if state in SIGN_IN_STATES and not record["lock_pending"]:
             connection.execute(
                 """UPDATE app_credentials SET failures=0, reset_hash=NULL,
                    reset_email=NULL, reset_expires=NULL, lock_pending=false WHERE notion_id=%s""",
                 (page["id"],),
             )
             return state
-        if state == "Active":
+        if state in SIGN_IN_STATES:
             self._set_state(page, "Locked")
             state = "Locked"
         if state == "Locked" and record["lock_pending"]:
@@ -114,8 +117,8 @@ class TeamAuth:
                 "UPDATE app_credentials SET lock_pending=false WHERE notion_id=%s", (page["id"],),
             )
         if state == "Locked" and record["expired"]:
-            self._set_state(page, "Recovery expired")
-            return "Recovery expired"
+            self._set_state(page, "Disabled")
+            return "Disabled"
         return state
 
     def submit(self, email, password, setup=False):
@@ -124,7 +127,7 @@ class TeamAuth:
             return None
         page_id = page["id"]
         token = None
-        session_version = None
+        session_token = None
         with self._connection() as connection:
             connection.execute(
                 "INSERT INTO app_credentials (notion_id) VALUES (%s) ON CONFLICT DO NOTHING",
@@ -137,7 +140,7 @@ class TeamAuth:
             page = self._notion("GET", f"pages/{page_id}")
             if self._state(page) is None or page["properties"]["Email"]["email"] != email:
                 return None
-            if self._synchronize_lock(connection, page, record) != "Active":
+            if self._synchronize_lock(connection, page, record) not in SIGN_IN_STATES:
                 return None
 
             if record["password_hash"] is None:
@@ -147,7 +150,14 @@ class TeamAuth:
                 supplied = _password_hash(password, record["salt"])
                 if hmac.compare_digest(supplied, record["password_hash"]):
                     connection.execute("UPDATE app_credentials SET failures=0 WHERE notion_id=%s", (page_id,))
-                    session_version = record["password_hash"]
+                    session_token = secrets.token_urlsafe(32)
+                    connection.execute(
+                        """INSERT INTO app_sessions (token_hash, notion_id, expires_at, presence_until)
+                           VALUES (%s, %s, now() + interval '6 hours', now() + interval '2 minutes')""",
+                        (_token_hash(session_token), page_id),
+                    )
+                    if self._state(page) != "Active":
+                        self._set_state(page, "Active")
                 else:
                     failures = min(record["failures"] + 1, 5) if record["failures"] < 5 else 1
                     connection.execute(
@@ -155,6 +165,7 @@ class TeamAuth:
                         (failures, failures == 5, page_id),
                     )
                     if failures == 5:
+                        connection.execute("DELETE FROM app_sessions WHERE notion_id=%s", (page_id,))
                         token = self._issue_token(connection, page_id, email)
         if token:
             if record["password_hash"] is not None:
@@ -170,8 +181,8 @@ class TeamAuth:
                     if self._synchronize_lock(connection, page, pending) != "Locked":
                         return None
             self._send_link(email, token)
-        if session_version is not None:
-            return page_id, session_version
+        if session_token is not None:
+            return page_id, session_token
         return None
 
     def reset(self, token, password):
@@ -185,9 +196,8 @@ class TeamAuth:
                 return False
             page = self._notion("GET", f"pages/{record['notion_id']}")
             state = self._synchronize_lock(connection, page, record)
-            if record["expired"] or page["properties"]["Email"]["email"] != record["reset_email"] or (
-                state != ("Locked" if record["failures"] >= 5 else "Active")
-            ):
+            reset_states = ("Locked",) if record["failures"] >= 5 else SIGN_IN_STATES
+            if record["expired"] or page["properties"]["Email"]["email"] != record["reset_email"] or state not in reset_states:
                 return False
             salt = secrets.token_bytes(16)
             password_hash = _password_hash(password, salt)
@@ -196,24 +206,61 @@ class TeamAuth:
                    reset_hash=NULL, reset_email=NULL, reset_expires=NULL, lock_pending=false WHERE notion_id=%s""",
                 (salt, password_hash, page["id"]),
             )
-            if state == "Locked":
-                self._set_state(page, "Active")
+            connection.execute("DELETE FROM app_sessions WHERE notion_id=%s", (page["id"],))
+            if state != "Inactive":
+                self._set_state(page, "Inactive")
         return True
 
-    def session_valid(self, session):
-        page_id, version = session
+    def _lock_account(self, connection, page_id):
+        return connection.execute(
+            """SELECT *, reset_expires <= now() AS expired
+               FROM app_credentials WHERE notion_id=%s FOR UPDATE""", (page_id,),
+        ).fetchone()
+
+    def session_valid(self, session, *, activity=False):
+        page_id, token = session
         with self._connection() as connection:
-            record = connection.execute(
-                """SELECT *, reset_expires <= now() AS expired
-                   FROM app_credentials WHERE notion_id=%s FOR UPDATE""", (page_id,),
-            ).fetchone()
+            record = self._lock_account(connection, page_id)
             if not record:
                 return False
             page = self._notion("GET", f"pages/{page_id}")
-            return (
-                self._synchronize_lock(connection, page, record) == "Active"
-                and record["password_hash"] == version
-            )
+            if self._synchronize_lock(connection, page, record) not in SIGN_IN_STATES:
+                connection.execute("DELETE FROM app_sessions WHERE notion_id=%s", (page_id,))
+                return False
+            renewed = connection.execute(
+                """UPDATE app_sessions
+                   SET presence_until=now() + interval '2 minutes',
+                       expires_at=CASE WHEN %s THEN now() + interval '6 hours' ELSE expires_at END
+                   WHERE token_hash=%s AND notion_id=%s AND expires_at > now()""",
+                (activity, _token_hash(token), page_id),
+            ).rowcount
+            if renewed and self._state(page) != "Active":
+                self._set_state(page, "Active")
+            elif not renewed:
+                self._update_presence(connection, page)
+            return bool(renewed)
+
+    def _update_presence(self, connection, page):
+        page_id = page["id"]
+        live = connection.execute(
+            """SELECT 1 FROM app_sessions
+               WHERE notion_id=%s AND expires_at > now() AND presence_until > now() LIMIT 1""",
+            (page_id,),
+        ).fetchone()
+        if not live and self._state(page) == "Active":
+            self._set_state(page, "Inactive")
+        connection.execute(
+            "DELETE FROM app_sessions WHERE notion_id=%s AND expires_at <= now()", (page_id,),
+        )
+
+    def sign_out(self, session):
+        page_id, token = session
+        with self._connection() as connection:
+            if not self._lock_account(connection, page_id):
+                return
+            connection.execute("DELETE FROM app_sessions WHERE token_hash=%s", (_token_hash(token),))
+            page = self._notion("GET", f"pages/{page_id}")
+            self._update_presence(connection, page)
 
 
 def require_team_login(config):
@@ -226,8 +273,9 @@ def require_team_login(config):
 
 def _show_login(auth):
     session = st.session_state.get("_team_session")
-    if session and auth.session_valid(session):
-        st.sidebar.button("Sign out", on_click=st.session_state.clear)
+    if session and auth.session_valid(session, activity=True):
+        with st.sidebar:
+            _show_session_controls(auth, session)
         return
     if session:
         st.session_state.clear()
@@ -268,26 +316,43 @@ def _show_login(auth):
     st.stop()
 
 
-def reconcile_expired_locks():
-    """Update Notion when locks expire without a visit to the app."""
+@st.fragment(run_every="30s")
+def _show_session_controls(auth, session):
+    try:
+        if st.button("Sign out"):
+            auth.sign_out(session)
+            st.session_state.clear()
+            st.rerun()
+        if not auth.session_valid(session):
+            st.session_state.clear()
+            st.rerun()
+    except (requests.RequestException, psycopg.Error, OSError, KeyError, ValueError):
+        st.session_state.clear()
+        st.rerun()
+
+
+def reconcile_account_states():
+    """Update Notion when recovery windows or browser sessions expire."""
     auth = TeamAuth(st.secrets["team_auth"])
     with auth._connection() as connection:
-        expired = connection.execute(
+        accounts = connection.execute(
             """SELECT notion_id FROM app_credentials
-               WHERE failures=5 AND reset_expires <= now()"""
+               WHERE failures=5 AND reset_expires <= now()
+               UNION SELECT notion_id FROM app_sessions WHERE presence_until <= now() OR expires_at <= now()"""
         ).fetchall()
 
-    for item in expired:
+    for item in accounts:
         page_id = item["notion_id"]
         with auth._connection() as connection:
-            record = connection.execute(
-                """SELECT *, reset_expires <= now() AS expired
-                   FROM app_credentials WHERE notion_id=%s FOR UPDATE""", (page_id,),
-            ).fetchone()
-            if record and record["expired"] and record["failures"] == 5:
+            record = auth._lock_account(connection, page_id)
+            if record:
                 page = auth._notion("GET", f"pages/{page_id}")
-                auth._synchronize_lock(connection, page, record)
+                state = auth._synchronize_lock(connection, page, record)
+                if state in SIGN_IN_STATES:
+                    auth._update_presence(connection, page)
+                else:
+                    connection.execute("DELETE FROM app_sessions WHERE notion_id=%s", (page_id,))
 
 
 if __name__ == "__main__":
-    reconcile_expired_locks()
+    reconcile_account_states()
