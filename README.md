@@ -68,11 +68,15 @@ With this section configured, team authentication replaces the owner sign-in.
 First-time users click **Set up my password** and choose a password from the
 emailed link. Five consecutive failures lock the account and send a reset link.
 Links expire after 20 minutes. The app rejects expired links and updates a
-locked account to Inactive when the app next checks that account. For an
+locked account to **Recovery expired** when it next checks that account. For an
 immediate status update while nobody is using the app, run the reconciliation
 command below every minute from a scheduled host with the same secrets.
 
-An administrator can set **State** to **Active** in Notion to clear a lock.
+**Active** means the account can sign in. Use **Inactive** for disabled or
+retired accounts. Signing in or out does not change either state.
+
+An administrator can set a **Locked** or **Recovery expired** account to
+**Active** in Notion to restore access.
 The next app check resets the attempt count and invalidates the previous
 link. This restores access with the existing password. Notion should restrict
 who can edit App Access because those editors control sign-in eligibility.

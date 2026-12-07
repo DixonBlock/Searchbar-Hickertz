@@ -114,8 +114,8 @@ class TeamAuth:
                 "UPDATE app_credentials SET lock_pending=false WHERE notion_id=%s", (page["id"],),
             )
         if state == "Locked" and record["expired"]:
-            self._set_state(page, "Inactive")
-            return "Inactive"
+            self._set_state(page, "Recovery expired")
+            return "Recovery expired"
         return state
 
     def submit(self, email, password, setup=False):
