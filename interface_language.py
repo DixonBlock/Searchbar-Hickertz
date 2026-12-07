@@ -4,7 +4,6 @@ import streamlit as st
 
 GERMAN = {
     "Hickertz Quick Search": "Hickertz Schnellsuche",
-    "🧀 Hickertz Quick Search": "🧀 Hickertz Schnellsuche",
     "Sign in": "Anmelden",
     "Sign out": "Abmelden",
     "Username": "Benutzername",

@@ -22,7 +22,13 @@ from st_aggrid import (
 from app_auth import require_login
 from interface_language import text
 
-st.set_page_config(page_title=text("Hickertz Quick Search"), page_icon="🧀", layout="wide")
+brand_assets = Path(__file__).parent / "assets"
+st.set_page_config(
+    page_title=text("Hickertz Quick Search"),
+    page_icon=str(brand_assets / "hickertz-favicon.jpg"),
+    layout="wide",
+)
+st.logo(str(brand_assets / "hickertz-logo.svg"), size="large")
 require_login()
 
 st.markdown("""
@@ -345,7 +351,7 @@ def reorder_columns(df: pd.DataFrame, first: list[str] | None = None) -> pd.Data
 # ---------------------------------------------------
 # UI
 # ---------------------------------------------------
-st.title(text("🧀 Hickertz Quick Search"))
+st.title(text("Hickertz Quick Search"))
 
 controls = st.container()
 results_col, batch_col = st.columns([2.25, 1.75], gap="medium")
