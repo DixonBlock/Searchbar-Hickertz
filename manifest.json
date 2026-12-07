@@ -1,6 +1,6 @@
 {
-  "name": "Hickertz Quick Search",
-  "short_name": "Quick Search",
+  "name": "Hickertz App",
+  "short_name": "Hickertz App",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0e1117",

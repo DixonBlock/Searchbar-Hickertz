@@ -42,7 +42,7 @@ def require_login() -> None:
     if "_authenticated_account" in st.session_state:
         st.session_state.clear()
 
-    st.title(text("Hickertz Quick Search"))
+    st.title("Hickertz App")
     with st.form("sign_in", clear_on_submit=True):
         entered_username = st.text_input(text("Username"), max_chars=256)
         entered_password = st.text_input(text("Password"), type="password", max_chars=1024)

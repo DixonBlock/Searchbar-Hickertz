@@ -3,7 +3,6 @@
 import streamlit as st
 
 GERMAN = {
-    "Hickertz Quick Search": "Hickertz Schnellsuche",
     "Sign in": "Anmelden",
     "Sign out": "Abmelden",
     "Username": "Benutzername",
@@ -24,7 +23,7 @@ GERMAN = {
     "Approve the test account here after setting its password.": (
         "Geben Sie das Testkonto hier frei, nachdem Sie das Passwort festgelegt haben."
     ),
-    "Set your Hickertz Quick Search password": "Passwort für die Hickertz Schnellsuche festlegen",
+    "Set your Hickertz App password": "Passwort für die Hickertz App festlegen",
     "Use this link within 20 minutes to set a new password:": (
         "Verwenden Sie diesen Link innerhalb von 20 Minuten, um ein neues Passwort festzulegen:"
     ),

@@ -92,7 +92,7 @@ class TeamAuth:
         message = EmailMessage()
         message["From"] = config["smtp_from"]
         message["To"] = email
-        message["Subject"] = text("Set your Hickertz Quick Search password")
+        message["Subject"] = text("Set your Hickertz App password")
         link = f"{self.app_url}/?{urlencode({'reset': token})}"
         message.set_content(
             text("Use this link within 20 minutes to set a new password:")
@@ -297,7 +297,7 @@ def _show_login(auth):
         st.session_state.clear()
 
     language_button()
-    st.title(text("Hickertz Quick Search"))
+    st.title("Hickertz App")
     incoming_token = st.query_params.get("reset")
     if incoming_token is not None:
         del st.query_params["reset"]

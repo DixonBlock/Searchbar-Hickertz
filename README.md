@@ -1,4 +1,4 @@
-# Hickertz Quick Search
+# Hickertz App
 
 ## Configure owner sign-in
 

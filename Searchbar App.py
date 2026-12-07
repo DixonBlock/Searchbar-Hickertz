@@ -1,5 +1,5 @@
 # Searchbar App.py
-# Hickertz Quick Search — keyboard-friendly results → batch list (duplicates allowed + highlighted)
+# Hickertz App — keyboard-friendly results → batch list (duplicates allowed + highlighted)
 # Dark mode + tight padding + robust loader (EU/US CSV compatible)
 # Layout: Controls on top; Results (left) + Batch (right) underneath
 # Column widths: autosize-to-content with caps + enforced minimums; user-resizable
@@ -24,7 +24,7 @@ from interface_language import text
 
 brand_assets = Path(__file__).parent / "assets"
 st.set_page_config(
-    page_title=text("Hickertz Quick Search"),
+    page_title="Hickertz App",
     page_icon=str(brand_assets / "hickertz-favicon.jpg"),
     layout="wide",
 )
@@ -351,7 +351,7 @@ def reorder_columns(df: pd.DataFrame, first: list[str] | None = None) -> pd.Data
 # ---------------------------------------------------
 # UI
 # ---------------------------------------------------
-st.title(text("Hickertz Quick Search"))
+st.title("Hickertz App")
 
 controls = st.container()
 results_col, batch_col = st.columns([2.25, 1.75], gap="medium")
