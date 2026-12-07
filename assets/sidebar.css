@@ -1,0 +1,30 @@
+@media screen {
+    [data-testid="stSidebarCollapseButton"] {
+        visibility: visible !important;
+    }
+
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="stSidebarCollapseButton"] button {
+        border: 1px solid #8cbeb7;
+        border-radius: 0.4rem;
+        color: #005653;
+        background-color: #fff;
+        min-width: 2rem;
+        min-height: 2rem;
+    }
+
+    [data-testid="stExpandSidebarButton"]:hover,
+    [data-testid="stSidebarCollapseButton"] button:hover {
+        background-color: #e1f1ee;
+        border-color: #007672;
+    }
+}
+
+.st-key-open_registration button {
+    color: #007672;
+    text-decoration: underline;
+}
+
+.st-key-open_registration button p {
+    font-size: 0.875rem;
+}

@@ -27,7 +27,9 @@ st.set_page_config(
     page_title="Hickertz App",
     page_icon=str(brand_assets / "hickertz-favicon.jpg"),
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
+st.html(Path(__file__).parent / "assets" / "sidebar.css")
 st.logo(str(brand_assets / "hickertz-logo.svg"), size="large")
 require_login()
 

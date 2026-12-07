@@ -6,7 +6,7 @@ import hmac
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
-from interface_language import language_button, text
+from interface_language import language_switch, text
 
 
 def require_login() -> None:
@@ -20,7 +20,7 @@ def require_login() -> None:
         require_team_login(team_config)
         return
 
-    language_button()
+    language_switch()
     try:
         config = st.secrets["app_auth"]
         username = config["username"]

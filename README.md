@@ -66,7 +66,7 @@ smtp_password = "REPLACE_IN_STREAMLIT_SECRETS"
 ```
 
 With this section configured, team authentication replaces the owner sign-in.
-First-time users click **Set up my password** and choose a password from the
+First-time users click **No account? Register here.** and choose a password from the
 emailed link. Five consecutive failures lock the account and send a reset link.
 Links expire after 20 minutes. The app rejects expired links and sets the
 account to **Disabled** when it next checks that account.
@@ -94,7 +94,7 @@ python -m team_auth
 
 
 The interface defaults to German. Signed-in team members can switch to
-English or back to German using the sidebar. The app saves the choice in
+English or back to German using the switch at the top left. The app saves the choice in
 the **Language Preference** select property of **App Access**. Its options
 are `German` and `English`; an empty preference is treated as German.
 The language setting does not translate article fields or CSV contents.

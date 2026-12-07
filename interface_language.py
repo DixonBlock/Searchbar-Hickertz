@@ -11,7 +11,9 @@ GERMAN = {
     "New password": "Neues Passwort",
     "Confirm password": "Passwort bestätigen",
     "Set password": "Passwort festlegen",
-    "Set up my password": "Mein Passwort einrichten",
+    "No account? Register here.": "Noch kein Konto? Hier registrieren.",
+    "Register": "Registrieren",
+    "Send registration link": "Registrierungslink senden",
     "Password requirements": "Passwortanforderungen",
     "Use {min} to {max} characters. Enter the same password in both fields.": (
         "Verwenden Sie {min} bis {max} Zeichen. Geben Sie in beide Felder dasselbe Passwort ein."
@@ -95,11 +97,17 @@ def text(english):
     return GERMAN.get(english, english) if current_language() == "German" else english
 
 
-def language_button(save=None):
-    target = "English" if current_language() == "German" else "German"
-    label = "English" if target == "English" else "Deutsch"
-    if st.sidebar.button(label, key="interface_language_toggle"):
+def language_switch(save=None):
+    key = "interface_language_toggle"
+    requested = st.session_state.pop("_requested_language", None)
+    if requested is not None and requested != current_language():
         if save is not None:
-            save(target)
-        st.session_state["_interface_language"] = target
-        st.rerun()
+            save(requested)
+        st.session_state["_interface_language"] = requested
+
+    st.session_state[key] = current_language() == "English"
+
+    def request_language():
+        st.session_state["_requested_language"] = "English" if st.session_state[key] else "German"
+
+    st.toggle("English", key=key, on_change=request_language)

@@ -13,7 +13,7 @@ import requests
 import streamlit as st
 from psycopg.rows import dict_row
 
-from interface_language import language_button, text
+from interface_language import language_switch, text
 
 
 def _password_hash(password, salt):
@@ -289,14 +289,14 @@ def require_team_login(config):
 def _show_login(auth):
     session = st.session_state.get("_team_session")
     if session and auth.session_valid(session, activity=True):
-        language_button(lambda language: auth.save_language_preference(session[0], language))
+        language_switch(lambda language: auth.save_language_preference(session[0], language))
         with st.sidebar:
             _show_session_controls(auth, session)
         return
     if session:
         st.session_state.clear()
 
-    language_button()
+    language_switch()
     st.title("Hickertz App")
     incoming_token = st.query_params.get("reset")
     if incoming_token is not None:
@@ -318,11 +318,13 @@ def _show_login(auth):
                     state = auth.reset(reset_token, password) if len(reset_token) <= 64 else None
                     if state:
                         st.session_state.pop("_password_reset_token", None)
+                        st.session_state.pop("_register", None)
                         st.session_state["_password_updated"] = state
                         st.rerun()
                     st.error(text("This link is invalid or expired. Contact the app administrator."))
-        if st.button(text("Back to sign in")):
+        if st.button(text("Back to sign in"), type="tertiary"):
             st.session_state.pop("_password_reset_token", None)
+            st.session_state.pop("_register", None)
             st.rerun()
         st.stop()
 
@@ -331,26 +333,42 @@ def _show_login(auth):
         st.success(text("Password set. An administrator must approve your account before you can sign in."))
     elif password_state:
         st.success(text("Password set. You can now sign in."))
-    if st.session_state.pop("_setup_requested", False):
-        st.info(text("If the account is eligible, you'll receive a setup link by email."))
+    if st.session_state.get("_register"):
+        _show_registration(auth)
+        st.stop()
+
     st.caption(text("Approval is required for new accounts."))
     with st.form("team_sign_in", clear_on_submit=True):
         email = st.text_input(text("Email"), max_chars=254)
         password = st.text_input(text("Password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
         sign_in = st.form_submit_button(text("Sign in"), type="primary")
-        setup = st.form_submit_button(text("Set up my password"))
-    if sign_in or setup:
-        session = auth.submit(email.strip().lower(), password, setup=setup)
+    if sign_in:
+        session = auth.submit(email.strip().lower(), password)
         if session:
             st.session_state["_interface_language"] = auth.language_preference(session[0])
             st.session_state["_team_session"] = session
             st.rerun()
-        if setup:
+        st.error(text("Sign-in failed. Check your email and password or contact the app administrator."))
+
+    if st.button(text("No account? Register here."), type="tertiary", key="open_registration"):
+        st.session_state["_register"] = True
+        st.rerun()
+    st.stop()
+
+
+def _show_registration(auth):
+    st.subheader(text("Register"))
+    if st.session_state.pop("_setup_requested", False):
+        st.info(text("If the account is eligible, you'll receive a setup link by email."))
+    with st.form("team_registration", clear_on_submit=True):
+        email = st.text_input(text("Email"), max_chars=254)
+        if st.form_submit_button(text("Send registration link"), type="primary"):
+            auth.submit(email.strip().lower(), "", setup=True)
             st.session_state["_setup_requested"] = True
             st.rerun()
-        else:
-            st.error(text("Sign-in failed. Check your email and password or contact the app administrator."))
-    st.stop()
+    if st.button(text("Back to sign in"), type="tertiary"):
+        st.session_state.pop("_register", None)
+        st.rerun()
 
 
 @st.fragment(run_every="30s")
