@@ -281,7 +281,11 @@ def _show_login(auth):
         st.session_state.clear()
 
     st.title("Hickertz Quick Search")
-    reset_token = st.query_params.get("reset")
+    incoming_token = st.query_params.get("reset")
+    if incoming_token is not None:
+        del st.query_params["reset"]
+        st.session_state["_password_reset_token"] = incoming_token
+    reset_token = st.session_state.get("_password_reset_token")
     if reset_token:
         with st.form("team_reset", clear_on_submit=True):
             password = st.text_input("New password", type="password", max_chars=1024)
@@ -292,10 +296,13 @@ def _show_login(auth):
                 else:
                     state = auth.reset(reset_token, password) if len(reset_token) <= 64 else None
                     if state:
-                        st.query_params.pop("reset", None)
+                        st.session_state.pop("_password_reset_token", None)
                         st.session_state["_password_updated"] = state
                         st.rerun()
                     st.error("This link is invalid or expired. Contact the app administrator.")
+        if st.button("Back to sign in"):
+            st.session_state.pop("_password_reset_token", None)
+            st.rerun()
         st.stop()
 
     password_state = st.session_state.pop("_password_updated", None)
