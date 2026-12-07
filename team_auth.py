@@ -13,6 +13,8 @@ import requests
 import streamlit as st
 from psycopg.rows import dict_row
 
+from interface_language import language_button, text
+
 
 def _password_hash(password, salt):
     return hashlib.scrypt(
@@ -27,6 +29,8 @@ def _token_hash(token):
 
 SIGN_IN_STATES = ("Active", "Inactive")
 SETUP_STATES = (*SIGN_IN_STATES, "Unapproved")
+MIN_PASSWORD_LENGTH = 15
+MAX_PASSWORD_LENGTH = 1024
 
 
 class TeamAuth:
@@ -70,6 +74,16 @@ class TeamAuth:
             "properties": {"State": {"select": {"name": state}}},
         })
 
+    def language_preference(self, page_id):
+        page = self._notion("GET", f"pages/{page_id}")
+        choice = page["properties"].get("Language Preference", {}).get("select") or {}
+        return "English" if choice.get("name") == "English" else "German"
+
+    def save_language_preference(self, page_id, language):
+        self._notion("PATCH", f"pages/{page_id}", {
+            "properties": {"Language Preference": {"select": {"name": language}}},
+        })
+
     def _connection(self):
         return psycopg.connect(self.config["database_url"], connect_timeout=5, row_factory=dict_row)
 
@@ -78,11 +92,12 @@ class TeamAuth:
         message = EmailMessage()
         message["From"] = config["smtp_from"]
         message["To"] = email
-        message["Subject"] = "Set your Hickertz Quick Search password"
+        message["Subject"] = text("Set your Hickertz Quick Search password")
         link = f"{self.app_url}/?{urlencode({'reset': token})}"
         message.set_content(
-            f"Use this link within 20 minutes to set a new password:\n\n{link}\n\n"
-            "If you did not request this, contact your Hickertz app administrator."
+            text("Use this link within 20 minutes to set a new password:")
+            + f"\n\n{link}\n\n"
+            + text("If you did not request this, contact your Hickertz app administrator.")
         )
         with smtplib.SMTP(config["smtp_host"], int(config.get("smtp_port", 587)), timeout=10) as smtp:
             smtp.starttls(context=ssl.create_default_context())
@@ -267,73 +282,81 @@ def require_team_login(config):
     try:
         _show_login(TeamAuth(config))
     except (requests.RequestException, psycopg.Error, OSError, smtplib.SMTPException, KeyError, ValueError):
-        st.error("Sign-in is temporarily unavailable. Contact the app administrator for help.")
+        st.error(text("Sign-in is temporarily unavailable. Contact the app administrator for help."))
         st.stop()
 
 
 def _show_login(auth):
     session = st.session_state.get("_team_session")
     if session and auth.session_valid(session, activity=True):
+        language_button(lambda language: auth.save_language_preference(session[0], language))
         with st.sidebar:
             _show_session_controls(auth, session)
         return
     if session:
         st.session_state.clear()
 
-    st.title("Hickertz Quick Search")
+    language_button()
+    st.title(text("Hickertz Quick Search"))
     incoming_token = st.query_params.get("reset")
     if incoming_token is not None:
         del st.query_params["reset"]
         st.session_state["_password_reset_token"] = incoming_token
     reset_token = st.session_state.get("_password_reset_token")
     if reset_token:
+        st.markdown("**" + text("Password requirements") + "**")
+        st.caption(text("Use {min} to {max} characters. Enter the same password in both fields.").format(
+            min=MIN_PASSWORD_LENGTH, max=MAX_PASSWORD_LENGTH,
+        ))
         with st.form("team_reset", clear_on_submit=True):
-            password = st.text_input("New password", type="password", max_chars=1024)
-            repeat = st.text_input("Confirm password", type="password", max_chars=1024)
-            if st.form_submit_button("Set password", type="primary"):
-                if password != repeat or len(password) < 15:
-                    st.error("Enter matching passwords of at least 15 characters.")
+            password = st.text_input(text("New password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
+            repeat = st.text_input(text("Confirm password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
+            if st.form_submit_button(text("Set password"), type="primary"):
+                if password != repeat or not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+                    st.error(text("Enter matching passwords of at least {min} characters.").format(min=MIN_PASSWORD_LENGTH))
                 else:
                     state = auth.reset(reset_token, password) if len(reset_token) <= 64 else None
                     if state:
                         st.session_state.pop("_password_reset_token", None)
                         st.session_state["_password_updated"] = state
                         st.rerun()
-                    st.error("This link is invalid or expired. Contact the app administrator.")
-        if st.button("Back to sign in"):
+                    st.error(text("This link is invalid or expired. Contact the app administrator."))
+        if st.button(text("Back to sign in")):
             st.session_state.pop("_password_reset_token", None)
             st.rerun()
         st.stop()
 
     password_state = st.session_state.pop("_password_updated", None)
     if password_state == "Unapproved":
-        st.success("Password set. An administrator must approve your account before you can sign in.")
+        st.success(text("Password set. An administrator must approve your account before you can sign in."))
     elif password_state:
-        st.success("Password set. You can now sign in.")
+        st.success(text("Password set. You can now sign in."))
     if st.session_state.pop("_setup_requested", False):
-        st.info("If the account is eligible, you'll receive a setup link by email.")
+        st.info(text("If the account is eligible, you'll receive a setup link by email."))
+    st.caption(text("Approval is required for new accounts."))
     with st.form("team_sign_in", clear_on_submit=True):
-        email = st.text_input("Email", max_chars=254)
-        password = st.text_input("Password", type="password", max_chars=1024)
-        sign_in = st.form_submit_button("Sign in", type="primary")
-        setup = st.form_submit_button("Set up my password")
+        email = st.text_input(text("Email"), max_chars=254)
+        password = st.text_input(text("Password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
+        sign_in = st.form_submit_button(text("Sign in"), type="primary")
+        setup = st.form_submit_button(text("Set up my password"))
     if sign_in or setup:
         session = auth.submit(email.strip().lower(), password, setup=setup)
         if session:
+            st.session_state["_interface_language"] = auth.language_preference(session[0])
             st.session_state["_team_session"] = session
             st.rerun()
         if setup:
             st.session_state["_setup_requested"] = True
             st.rerun()
         else:
-            st.error("Sign-in failed. Check your email and password or contact the app administrator.")
+            st.error(text("Sign-in failed. Check your email and password or contact the app administrator."))
     st.stop()
 
 
 @st.fragment(run_every="30s")
 def _show_session_controls(auth, session):
     try:
-        if st.button("Sign out"):
+        if st.button(text("Sign out")):
             auth.sign_out(session)
             st.session_state.clear()
             st.rerun()

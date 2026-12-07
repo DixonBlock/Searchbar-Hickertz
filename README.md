@@ -91,3 +91,10 @@ scheduled host with the same secrets. Reapply the idempotent
 ```bash
 python -m team_auth
 ```
+
+
+The interface defaults to German. Signed-in team members can switch to
+English or back to German using the sidebar. The app saves the choice in
+the **Language Preference** select property of **App Access**. Its options
+are `German` and `English`; an empty preference is treated as German.
+The language setting does not translate article fields or CSV contents.

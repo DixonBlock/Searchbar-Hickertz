@@ -20,8 +20,9 @@ from st_aggrid import (
 )
 
 from app_auth import require_login
+from interface_language import text
 
-st.set_page_config(page_title="Quick Search", page_icon="🧀", layout="wide")
+st.set_page_config(page_title=text("Hickertz Quick Search"), page_icon="🧀", layout="wide")
 require_login()
 
 st.markdown("""
@@ -297,19 +298,19 @@ def search_df(
 # ---------------------------------------------------
 # DATA SOURCE UI
 # ---------------------------------------------------
-st.sidebar.header("Data Source")
-uploaded = st.sidebar.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
+st.sidebar.header(text("Data Source"))
+uploaded = st.sidebar.file_uploader(text("Upload CSV or Excel"), type=["csv", "xlsx", "xls"], key="data_upload")
 
 sheet = None
 if uploaded and uploaded.name.lower().endswith(("xlsx", "xls")):
-    sheet = st.sidebar.text_input("Excel sheet name (optional)", value="").strip() or None
+    sheet = st.sidebar.text_input(text("Excel sheet name (optional)"), value="", key="sheet_name").strip() or None
 
 if uploaded:
     df = load_file(uploaded.getvalue(), uploaded.name, sheet)
 else:
     df = load_default()
     if df is None:
-        st.warning("Upload a file or include default_data.csv in the repo root.")
+        st.warning(text("Upload a file or include default_data.csv in the repo root."))
         st.stop()
 
 df = df.astype(str)
@@ -344,7 +345,7 @@ def reorder_columns(df: pd.DataFrame, first: list[str] | None = None) -> pd.Data
 # ---------------------------------------------------
 # UI
 # ---------------------------------------------------
-st.title("🧀 Hickertz Quick Search")
+st.title(text("🧀 Hickertz Quick Search"))
 
 controls = st.container()
 results_col, batch_col = st.columns([2.25, 1.75], gap="medium")
@@ -444,7 +445,7 @@ def _apply_column_layout(gb: GridOptionsBuilder, cols: list[str], article_col_na
 # CONTROLS (top)
 # ---------------------------------------------------
 with controls:
-    st.write(f"Rows loaded: {len(df):,}")
+    st.write(text("Rows loaded: {count:,}").format(count=len(df)))
 
     visible_search_columns = [
     c for c in df.columns
@@ -452,12 +453,13 @@ with controls:
     ]
 
     cols = st.multiselect(
-        "Columns to search",
+        text("Columns to search"),
         options=visible_search_columns,
         default=visible_search_columns,
+        key="search_columns",
     )
 
-    search_query = st.text_input("Search", key="search_box")
+    search_query = st.text_input(text("Search"), key="search_box")
 
 
 # ---------------------------------------------------
@@ -480,7 +482,7 @@ with results_col:
     PREFERRED_ORDER = ["Art. Nr.", "Beschreibung", "Neue LP", "Lieferant"]  # adjust to your headers
     res = reorder_columns(res, PREFERRED_ORDER)
 
-    st.subheader("Results")
+    st.subheader(text("Results"))
 
     gb = GridOptionsBuilder.from_dataframe(res)
     gb.configure_default_column(resizable=True, wrapText=True, autoHeight=True)
@@ -524,12 +526,12 @@ with results_col:
 # BATCH (right)
 # ---------------------------------------------------
 with batch_col:
-    st.subheader("Batch List")
+    st.subheader(text("Batch List"))
 
     batch = st.session_state.batch
 
     if batch.empty:
-        st.info("No items added")
+        st.info(text("No items added"))
     else:
         # Duplicates allowed: highlight duplicates by article_col if present
         if article_col in batch.columns:
@@ -604,7 +606,7 @@ function(params){
 
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("Delete Selected"):
+            if st.button(text("Delete Selected")):
                 if not del_df.empty:
                     cur = st.session_state.batch.copy()
 
@@ -620,15 +622,15 @@ function(params){
                     st.rerun()
 
         with c2:
-            if st.button("Clear Batch"):
+            if st.button(text("Clear Batch")):
                 st.session_state.batch = pd.DataFrame()
                 st.rerun()
 
-        st.write("Rows:", len(st.session_state.batch))
+        st.write(text("Rows:"), len(st.session_state.batch))
 
         csv = st.session_state.batch.to_csv(index=False).encode("utf-8")
         st.download_button(
-            "Download CSV for Excel",
+            text("Download CSV for Excel"),
             data=csv,
             file_name="batch_export.csv",
             mime="text/csv",
