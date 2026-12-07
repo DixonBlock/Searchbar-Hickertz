@@ -1,8 +1,11 @@
 """Language for interface copy only. Data and exported values are untouched."""
 
+from pathlib import Path
+
 import streamlit as st
 
 GERMAN = {
+    "Dark mode": "Dunkelmodus",
     "Sign in": "Anmelden",
     "Sign out": "Abmelden",
     "Username": "Benutzername",
@@ -97,17 +100,37 @@ def text(english):
     return GERMAN.get(english, english) if current_language() == "German" else english
 
 
-def language_switch(save=None):
-    key = "interface_language_toggle"
-    requested = st.session_state.pop("_requested_language", None)
-    if requested is not None and requested != current_language():
+def current_theme():
+    return st.session_state.get("_interface_theme", "Light")
+
+
+def _preference_switch(label, preference, off, on, save):
+    state_key = f"_interface_{preference}"
+    widget_key = f"interface_{preference}_toggle"
+    requested_key = f"_requested_{preference}"
+    requested = st.session_state.pop(requested_key, None)
+    if requested is not None and requested != st.session_state.get(state_key, off):
         if save is not None:
             save(requested)
-        st.session_state["_interface_language"] = requested
+        st.session_state[state_key] = requested
 
-    st.session_state[key] = current_language() == "English"
+    st.session_state[widget_key] = st.session_state.get(state_key, off) == on
 
-    def request_language():
-        st.session_state["_requested_language"] = "English" if st.session_state[key] else "German"
+    def request_preference():
+        st.session_state[requested_key] = on if st.session_state[widget_key] else off
 
-    st.toggle("English", key=key, on_change=request_language)
+    st.toggle(label, key=widget_key, on_change=request_preference)
+
+
+def interface_switches(save_language=None, save_theme=None):
+    language, appearance, _ = st.columns([1.2, 1.6, 6], gap="small")
+    with language:
+        _preference_switch("English", "language", "German", "English", save_language)
+    with appearance:
+        _preference_switch(text("Dark mode"), "theme", "Light", "Dark", save_theme)
+    css = (
+        (Path(__file__).parent / "assets" / "dark-theme.css").read_text(encoding="utf-8")
+        if current_theme() == "Dark"
+        else '[data-testid="stApp"] { color-scheme: light; }'
+    )
+    st.html(f"<style>{css}</style>")

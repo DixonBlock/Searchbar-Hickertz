@@ -1,0 +1,69 @@
+[data-testid="stApp"] {
+    --hickertz-dark-bg: #101b19;
+    --hickertz-dark-panel: #172826;
+    --hickertz-dark-control: #203632;
+    --hickertz-dark-border: #42625b;
+    --hickertz-dark-text: #e9f4f1;
+    --hickertz-dark-muted: #aec8c1;
+    --hickertz-dark-accent: #78d3c4;
+    color-scheme: dark;
+    background: var(--hickertz-dark-bg);
+    color: var(--hickertz-dark-text);
+}
+
+[data-testid="stApp"] [data-testid="stAppViewContainer"] {
+    background: var(--hickertz-dark-bg);
+}
+
+[data-testid="stApp"] :is([data-testid="stHeader"], [data-testid="stSidebar"]) {
+    background: var(--hickertz-dark-panel);
+    color: var(--hickertz-dark-text);
+}
+
+[data-testid="stApp"] :is(h1, h2, h3, h4, p, label, input, textarea, [role="option"]) {
+    color: var(--hickertz-dark-text);
+}
+
+[data-testid="stApp"] :is([data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p) {
+    color: var(--hickertz-dark-muted);
+}
+
+[data-testid="stApp"] :is(
+    [data-testid="stForm"], [data-testid="stExpander"] details, [data-testid="stFileUploaderDropzone"],
+    [data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="select"] > div,
+    [data-baseweb="popover"], [data-baseweb="menu"], [data-testid="stAlertContainer"]
+) {
+    background: var(--hickertz-dark-panel);
+    border-color: var(--hickertz-dark-border);
+    color: var(--hickertz-dark-text);
+}
+
+[data-testid="stApp"] :is([data-baseweb="base-input"] input, textarea) {
+    background: transparent;
+}
+
+[data-testid="stApp"] :is(input, textarea)::placeholder {
+    color: var(--hickertz-dark-muted);
+}
+
+[data-testid="stApp"] :is(button[kind="secondary"], [data-testid="stExpandSidebarButton"],
+    [data-testid="stSidebarCollapseButton"] button, [data-baseweb="input"] button) {
+    background: var(--hickertz-dark-control);
+    border-color: var(--hickertz-dark-border);
+    color: var(--hickertz-dark-text);
+}
+
+[data-testid="stApp"] :is(button[kind="secondary"]:hover, [data-testid="stExpandSidebarButton"]:hover,
+    [data-testid="stSidebarCollapseButton"] button:hover) {
+    border-color: var(--hickertz-dark-accent);
+}
+
+[data-testid="stApp"] :is(a, .st-key-open_registration button p) {
+    color: var(--hickertz-dark-accent);
+}
+
+[data-testid="stApp"] [data-testid="stLogo"] {
+    background: #eaf5f2;
+    border-radius: 0.25rem;
+    padding: 0.25rem;
+}

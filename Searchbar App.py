@@ -17,10 +17,11 @@ from st_aggrid import (
     GridUpdateMode,
     DataReturnMode,
     JsCode,
+    StAggridTheme,
 )
 
 from app_auth import require_login
-from interface_language import text
+from interface_language import current_theme, text
 
 brand_assets = Path(__file__).parent / "assets"
 st.set_page_config(
@@ -32,6 +33,18 @@ st.set_page_config(
 st.html(Path(__file__).parent / "assets" / "sidebar.css")
 st.logo(str(brand_assets / "hickertz-logo.svg"), size="large")
 require_login()
+
+grid_theme = "streamlit"
+if current_theme() == "Dark":
+    grid_theme = StAggridTheme("alpine").withParams(
+        backgroundColor="#142321",
+        foregroundColor="#e9f4f1",
+        headerBackgroundColor="#203632",
+        headerTextColor="#e9f4f1",
+        borderColor="#3a5853",
+        accentColor="#78d3c4",
+        rowHoverColor="#21443e",
+    )
 
 st.markdown("""
 <link rel="manifest" href="manifest.json">
@@ -516,7 +529,7 @@ with results_col:
         update_mode=GridUpdateMode.SELECTION_CHANGED,
         allow_unsafe_jscode=True,
         fit_columns_on_grid_load=False,
-        theme="streamlit", # <- dark-mode friendly (matches Streamlit theme)
+        theme=grid_theme,
         key=f"results_grid_{st.session_state.results_grid_key}",    
     )
 
@@ -600,7 +613,7 @@ function(params){
             update_mode=GridUpdateMode.MODEL_CHANGED | GridUpdateMode.SELECTION_CHANGED,
             allow_unsafe_jscode=True,
             fit_columns_on_grid_load=False,
-            theme="streamlit",
+            theme=grid_theme,
         )
         
         new_data = batch_grid.get("data")

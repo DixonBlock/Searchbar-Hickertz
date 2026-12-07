@@ -13,7 +13,7 @@ import requests
 import streamlit as st
 from psycopg.rows import dict_row
 
-from interface_language import language_switch, text
+from interface_language import interface_switches, text
 
 
 def _password_hash(password, salt):
@@ -74,14 +74,24 @@ class TeamAuth:
             "properties": {"State": {"select": {"name": state}}},
         })
 
-    def language_preference(self, page_id):
-        page = self._notion("GET", f"pages/{page_id}")
-        choice = page["properties"].get("Language Preference", {}).get("select") or {}
-        return "English" if choice.get("name") == "English" else "German"
+    def interface_preferences(self, page_id):
+        properties = self._notion("GET", f"pages/{page_id}")["properties"]
+        language = properties.get("Language Preference", {}).get("select") or {}
+        theme = properties.get("Theme Preference", {}).get("select") or {}
+        return (
+            "English" if language.get("name") == "English" else "German",
+            "Dark" if theme.get("name") == "Dark" else "Light",
+        )
 
     def save_language_preference(self, page_id, language):
+        self._save_preference(page_id, "Language Preference", language)
+
+    def save_theme_preference(self, page_id, theme):
+        self._save_preference(page_id, "Theme Preference", theme)
+
+    def _save_preference(self, page_id, property_name, value):
         self._notion("PATCH", f"pages/{page_id}", {
-            "properties": {"Language Preference": {"select": {"name": language}}},
+            "properties": {property_name: {"select": {"name": value}}},
         })
 
     def _connection(self):
@@ -289,14 +299,17 @@ def require_team_login(config):
 def _show_login(auth):
     session = st.session_state.get("_team_session")
     if session and auth.session_valid(session, activity=True):
-        language_switch(lambda language: auth.save_language_preference(session[0], language))
+        interface_switches(
+            save_language=lambda language: auth.save_language_preference(session[0], language),
+            save_theme=lambda theme: auth.save_theme_preference(session[0], theme),
+        )
         with st.sidebar:
             _show_session_controls(auth, session)
         return
     if session:
         st.session_state.clear()
 
-    language_switch()
+    interface_switches()
     st.title("Hickertz App")
     incoming_token = st.query_params.get("reset")
     if incoming_token is not None:
@@ -345,7 +358,9 @@ def _show_login(auth):
     if sign_in:
         session = auth.submit(email.strip().lower(), password)
         if session:
-            st.session_state["_interface_language"] = auth.language_preference(session[0])
+            language, theme = auth.interface_preferences(session[0])
+            st.session_state["_interface_language"] = language
+            st.session_state["_interface_theme"] = theme
             st.session_state["_team_session"] = session
             st.rerun()
         st.error(text("Sign-in failed. Check your email and password or contact the app administrator."))

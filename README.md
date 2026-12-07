@@ -98,3 +98,10 @@ English or back to German using the switch at the top left. The app saves the ch
 the **Language Preference** select property of **App Access**. Its options
 are `German` and `English`; an empty preference is treated as German.
 The language setting does not translate article fields or CSV contents.
+
+
+The interface defaults to light mode. Signed-in team members can use the
+**Dark mode** switch beside **English**. The app restores their choice on
+future sign-ins from the **Theme Preference** select property of **App
+Access**. Its options are `Light` and `Dark`; an empty preference is
+treated as Light.
