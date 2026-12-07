@@ -41,7 +41,8 @@ The GitHub repository is public. Files committed there, including
 ## Configure team sign-in
 
 Team sign-in uses the private Hickertz **App Access** database. Set each approved
-user's **Email** and start their **State** at `Inactive`. Connect a dedicated
+user's **Email** and start their **State** at `Unapproved`. After they set
+a password, change their state to `Inactive` or `Active` to approve sign-in. Connect a dedicated
 Notion integration with read and update access to App Access. Apply
 `auth_schema.sql` once to a persistent PostgreSQL database and give the app
 account read and write access to the resulting table.
@@ -72,6 +73,8 @@ account to **Disabled** when it next checks that account.
 
 - **Active** means the account has a signed-in browser session.
 - **Inactive** means the account is offline and can sign in.
+- **Unapproved** means the user may set up a password after verifying their
+  email, and needs administrator approval before signing in.
 - **Locked** means five consecutive failures triggered a password reset window.
 - **Disabled** means an administrator disabled the account or the recovery
   window expired. An administrator can set the state to **Inactive** to

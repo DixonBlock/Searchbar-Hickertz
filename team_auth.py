@@ -26,6 +26,7 @@ def _token_hash(token):
 
 
 SIGN_IN_STATES = ("Active", "Inactive")
+SETUP_STATES = (*SIGN_IN_STATES, "Unapproved")
 
 
 class TeamAuth:
@@ -140,13 +141,11 @@ class TeamAuth:
             page = self._notion("GET", f"pages/{page_id}")
             if self._state(page) is None or page["properties"]["Email"]["email"] != email:
                 return None
-            if self._synchronize_lock(connection, page, record) not in SIGN_IN_STATES:
-                return None
-
-            if record["password_hash"] is None:
-                if setup and (record["reset_expires"] is None or record["expired"]):
+            state = self._synchronize_lock(connection, page, record)
+            if setup and state in SETUP_STATES and record["password_hash"] is None:
+                if record["reset_expires"] is None or record["expired"]:
                     token = self._issue_token(connection, page_id, email)
-            elif not setup:
+            elif not setup and state in SIGN_IN_STATES and record["password_hash"] is not None:
                 supplied = _password_hash(password, record["salt"])
                 if hmac.compare_digest(supplied, record["password_hash"]):
                     connection.execute("UPDATE app_credentials SET failures=0 WHERE notion_id=%s", (page_id,))
@@ -196,7 +195,7 @@ class TeamAuth:
                 return False
             page = self._notion("GET", f"pages/{record['notion_id']}")
             state = self._synchronize_lock(connection, page, record)
-            reset_states = ("Locked",) if record["failures"] >= 5 else SIGN_IN_STATES
+            reset_states = ("Locked",) if record["failures"] >= 5 else SETUP_STATES
             if record["expired"] or page["properties"]["Email"]["email"] != record["reset_email"] or state not in reset_states:
                 return False
             salt = secrets.token_bytes(16)
@@ -207,9 +206,10 @@ class TeamAuth:
                 (salt, password_hash, page["id"]),
             )
             connection.execute("DELETE FROM app_sessions WHERE notion_id=%s", (page["id"],))
-            if state != "Inactive":
+            if state == "Locked":
                 self._set_state(page, "Inactive")
-        return True
+                state = "Inactive"
+        return state
 
     def _lock_account(self, connection, page_id):
         return connection.execute(
@@ -289,16 +289,22 @@ def _show_login(auth):
             if st.form_submit_button("Set password", type="primary"):
                 if password != repeat or len(password) < 15:
                     st.error("Enter matching passwords of at least 15 characters.")
-                elif len(reset_token) <= 64 and auth.reset(reset_token, password):
-                    st.query_params.pop("reset", None)
-                    st.session_state["_password_updated"] = True
-                    st.rerun()
                 else:
+                    state = auth.reset(reset_token, password) if len(reset_token) <= 64 else None
+                    if state:
+                        st.query_params.pop("reset", None)
+                        st.session_state["_password_updated"] = state
+                        st.rerun()
                     st.error("This link is invalid or expired. Contact the app administrator.")
         st.stop()
 
-    if st.session_state.pop("_password_updated", False):
+    password_state = st.session_state.pop("_password_updated", None)
+    if password_state == "Unapproved":
+        st.success("Password set. An administrator must approve your account before you can sign in.")
+    elif password_state:
         st.success("Password set. You can now sign in.")
+    if st.session_state.pop("_setup_requested", False):
+        st.info("If the account is eligible, you'll receive a setup link by email.")
     with st.form("team_sign_in", clear_on_submit=True):
         email = st.text_input("Email", max_chars=254)
         password = st.text_input("Password", type="password", max_chars=1024)
@@ -310,7 +316,8 @@ def _show_login(auth):
             st.session_state["_team_session"] = session
             st.rerun()
         if setup:
-            st.info("If the account is eligible, you'll receive a setup link by email.")
+            st.session_state["_setup_requested"] = True
+            st.rerun()
         else:
             st.error("Sign-in failed. Check your email and password or contact the app administrator.")
     st.stop()
