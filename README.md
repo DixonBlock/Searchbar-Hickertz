@@ -105,3 +105,31 @@ The interface defaults to light mode. Signed-in team members can use the
 future sign-ins from the **Theme Preference** select property of **App
 Access**. Its options are `Light` and `Dark`; an empty preference is
 treated as Light.
+
+## Run isolated staging
+
+From the repository root on a Linux development machine or Codex Cloud:
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r staging/requirements.txt
+.venv/bin/python -m streamlit run staging/preview.py --server.address=127.0.0.1
+```
+
+For a private Codex Cloud HTTP preview, use `--server.address=0.0.0.0
+--server.port=3000` with the workspace's authenticated port 3000 preview.
+Keep this entry point on a private preview because it exposes test mailbox
+and account controls. Use `Searchbar App.py` for the production deployment.
+
+Staging starts its own local PostgreSQL instance automatically and uses the
+fake records in `staging/articles.csv`. It reads and writes staging account
+state and preferences locally and captures password emails in the test
+mailbox. It requires no Notion, email, or production database credentials.
+The database directory is ignored by Git and can be overridden with
+`HICKERTZ_STAGING_DB_DIR`. Use a directory reserved for staging.
+
+Open the sidebar and expand **Testpostfach und Verwaltung / Test mailbox
+and admin controls**. Register with `test@example.com`, open the captured
+email, choose a staging-only password, and approve the test account from
+the sidebar. The same panel can simulate expiry and reset the staging
+account, preferences, sessions, and mailbox for another pass.

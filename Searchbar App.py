@@ -20,10 +20,19 @@ from st_aggrid import (
     StAggridTheme,
 )
 
-from app_auth import require_login
 from interface_language import current_theme, text
 
-brand_assets = Path(__file__).parent / "assets"
+app_root = Path(__file__).resolve().parent
+if __name__ == "hickertz_staging":
+    from staging.auth import staging_gate as require_login
+
+    default_data_path = app_root / "staging" / "articles.csv"
+else:
+    from app_auth import require_login
+
+    default_data_path = app_root / "default_data.csv"
+
+brand_assets = app_root / "assets"
 st.set_page_config(
     page_title="Hickertz App",
     page_icon=str(brand_assets / "hickertz-favicon.jpg"),
@@ -130,13 +139,10 @@ def load_file(file_bytes: bytes, filename: str, sheet=None) -> pd.DataFrame:
 
 
 def load_default() -> pd.DataFrame | None:
-    default_path = Path(__file__).parent / "default_data.csv"
-
-    if not default_path.exists():
+    if not default_data_path.exists():
         return None
 
-    file_bytes = default_path.read_bytes()
-    return _read_csv_bytes(file_bytes)
+    return _read_csv_bytes(default_data_path.read_bytes())
 
 
 # ---------------------------------------------------
