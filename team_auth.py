@@ -355,6 +355,13 @@ def _show_login(auth):
         email = st.text_input(text("Email"), max_chars=254)
         password = st.text_input(text("Password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
         sign_in = st.form_submit_button(text("Sign in"), type="primary")
+        register = st.form_submit_button(
+            text("No account? Register here."), type="tertiary", key="open_registration",
+        )
+    if register:
+        st.session_state["_register"] = True
+        st.session_state["_register_email"] = email
+        st.rerun()
     if sign_in:
         session = auth.submit(email.strip().lower(), password)
         if session:
@@ -365,9 +372,6 @@ def _show_login(auth):
             st.rerun()
         st.error(text("Sign-in failed. Check your email and password or contact the app administrator."))
 
-    if st.button(text("No account? Register here."), type="tertiary", key="open_registration"):
-        st.session_state["_register"] = True
-        st.rerun()
     st.stop()
 
 
@@ -375,8 +379,11 @@ def _show_registration(auth):
     st.subheader(text("Register"))
     if st.session_state.pop("_setup_requested", False):
         st.info(text("If the account is eligible, you'll receive a setup link by email."))
+    prefilled_email = st.session_state.pop("_register_email", None)
+    if prefilled_email is not None:
+        st.session_state["registration_email"] = prefilled_email
     with st.form("team_registration", clear_on_submit=True):
-        email = st.text_input(text("Email"), max_chars=254)
+        email = st.text_input(text("Email"), max_chars=254, key="registration_email")
         if st.form_submit_button(text("Send registration link"), type="primary"):
             auth.submit(email.strip().lower(), "", setup=True)
             st.session_state["_setup_requested"] = True
