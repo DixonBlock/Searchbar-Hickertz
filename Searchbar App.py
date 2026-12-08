@@ -17,10 +17,9 @@ from st_aggrid import (
     GridUpdateMode,
     DataReturnMode,
     JsCode,
-    StAggridTheme,
 )
 
-from interface_language import current_theme, text
+from interface_language import text
 
 app_root = Path(__file__).resolve().parent
 if __name__ == "hickertz_staging":
@@ -43,17 +42,20 @@ st.html(Path(__file__).parent / "assets" / "sidebar.css")
 st.logo(str(brand_assets / "hickertz-logo.svg"), size="large")
 require_login()
 
-grid_theme = "streamlit"
-if current_theme() == "Dark":
-    grid_theme = StAggridTheme("alpine").withParams(
-        backgroundColor="#142321",
-        foregroundColor="#e9f4f1",
-        headerBackgroundColor="#203632",
-        headerTextColor="#e9f4f1",
-        borderColor="#3a5853",
-        accentColor="#78d3c4",
-        rowHoverColor="#21443e",
-    )
+# AG Grid runs in a separate frame, so give both tables the same readable grey palette.
+grid_css = {
+    ".ag-root-wrapper": {
+        "--ag-background-color": "#e1e6e5 !important",
+        "--ag-foreground-color": "#203532 !important",
+        "--ag-text-color": "#203532 !important",
+        "--ag-header-background-color": "#d2dad8 !important",
+        "--ag-header-text-color": "#203532 !important",
+        "--ag-border-color": "#aebfbc !important",
+        "--ag-odd-row-background-color": "#dce3e1 !important",
+        "--ag-row-hover-color": "#c7ded9 !important",
+        "--ag-selected-row-background-color": "#bed9d3 !important",
+    },
+}
 
 st.markdown("""
 <link rel="manifest" href="manifest.json">
@@ -535,7 +537,7 @@ with results_col:
         update_mode=GridUpdateMode.SELECTION_CHANGED,
         allow_unsafe_jscode=True,
         fit_columns_on_grid_load=False,
-        theme=grid_theme,
+        custom_css=grid_css,
         key=f"results_grid_{st.session_state.results_grid_key}",    
     )
 
@@ -619,7 +621,7 @@ function(params){
             update_mode=GridUpdateMode.MODEL_CHANGED | GridUpdateMode.SELECTION_CHANGED,
             allow_unsafe_jscode=True,
             fit_columns_on_grid_load=False,
-            theme=grid_theme,
+            custom_css=grid_css,
         )
         
         new_data = batch_grid.get("data")
