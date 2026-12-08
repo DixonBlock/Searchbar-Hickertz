@@ -351,7 +351,7 @@ def _show_login(auth):
         st.stop()
 
     st.caption(text("Approval is required for new accounts."))
-    with st.form("team_sign_in", clear_on_submit=True):
+    with st.form("team_sign_in"):
         email = st.text_input(text("Email"), max_chars=254)
         password = st.text_input(text("Password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
         sign_in = st.form_submit_button(text("Sign in"), type="primary")
