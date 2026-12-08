@@ -58,6 +58,17 @@
     border-color: var(--hickertz-dark-accent);
 }
 
+[data-testid="stApp"] :is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button)
+    [data-testid="stIconMaterial"] {
+    color: var(--hickertz-dark-text);
+    opacity: 1;
+}
+
+[data-testid="stApp"] :is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button):is(:hover, :focus-visible) {
+    background: #294944;
+    border-color: var(--hickertz-dark-accent);
+}
+
 [data-testid="stApp"] :is(a, .st-key-open_registration button p) {
     color: var(--hickertz-dark-accent);
 }
