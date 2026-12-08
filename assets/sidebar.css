@@ -28,3 +28,11 @@
 .st-key-open_registration button p {
     font-size: 0.875rem;
 }
+
+.st-key-preference_switches [data-testid="stWidgetLabel"] {
+    white-space: nowrap;
+}
+
+[data-testid="stTextInput"]:has(input[autocomplete="new-password"]) [data-testid="InputInstructions"] {
+    display: none;
+}

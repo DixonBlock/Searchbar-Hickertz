@@ -8,7 +8,7 @@ import psycopg
 import streamlit as st
 from psycopg.rows import dict_row
 
-from team_auth import TeamAuth, _show_login
+from team_auth import SETUP_STATES, TeamAuth, _show_login, _token_hash
 from interface_language import text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,6 +94,33 @@ class StagingAuth(TeamAuth):
                 "INSERT INTO staging_mail (email, token) VALUES (%s, %s)", (email, token),
             )
 
+    def current_mail_token(self):
+        with self._connection() as connection:
+            mail = connection.execute(
+                """SELECT m.token, c.reset_hash
+                   FROM staging_mail AS m
+                   JOIN app_credentials AS c ON c.notion_id=%s AND c.reset_email=m.email
+                   WHERE c.reset_expires > now()
+                   ORDER BY m.id DESC LIMIT 1""", (ACCOUNT,),
+            ).fetchone()
+        if mail and _token_hash(mail["token"]) == mail["reset_hash"]:
+            return mail["token"]
+        return None
+
+    def send_fresh_test_link(self):
+        with self._connection() as connection:
+            connection.execute(
+                "INSERT INTO app_credentials (notion_id) VALUES (%s) ON CONFLICT DO NOTHING", (ACCOUNT,),
+            )
+            record = self._lock_account(connection, ACCOUNT)
+            page = self._find(EMAIL)
+            if self._synchronize_lock(connection, page, record) not in SETUP_STATES:
+                return
+            token = self._issue_token(connection, ACCOUNT, EMAIL)
+            connection.execute(
+                "INSERT INTO staging_mail (email, token) VALUES (%s, %s)", (EMAIL, token),
+            )
+
     def reconcile(self):
         with self._connection() as connection:
             record = self._lock_account(connection, ACCOUNT)
@@ -119,15 +146,19 @@ def staging_gate():
         st.rerun()
     with st.sidebar.expander(text("Test mailbox and admin controls")):
         st.write(text("Test account") + f": `{EMAIL}`")
-        st.write(text("Account state:"), text(auth._state(auth._find(EMAIL))))
+        state = auth._state(auth._find(EMAIL))
+        st.write(text("Account state:"), text(state))
         st.caption(text("Approve the test account here after setting its password."))
-        with auth._connection() as connection:
-            mail = connection.execute(
-                "SELECT token FROM staging_mail ORDER BY id DESC LIMIT 1"
-            ).fetchone()
-        if mail and st.button(text("Open latest test email link")):
-            st.session_state["_password_reset_token"] = mail["token"]
-            st.rerun()
+        token = auth.current_mail_token() if state in (*SETUP_STATES, "Locked") else None
+        if token:
+            if st.button(text("Open latest test email link")):
+                st.session_state["_password_reset_token"] = token
+                st.rerun()
+        else:
+            st.caption(text("No valid test email link."))
+            if state in SETUP_STATES and st.button(text("Send a fresh test password link")):
+                auth.send_fresh_test_link()
+                st.rerun()
         st.button(text("Refresh test mailbox"), on_click=lambda: None)
         if st.button(text("Simulate recovery window expiring")):
             with auth._connection() as connection:

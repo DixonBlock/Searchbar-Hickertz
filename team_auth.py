@@ -322,8 +322,8 @@ def _show_login(auth):
             min=MIN_PASSWORD_LENGTH, max=MAX_PASSWORD_LENGTH,
         ))
         with st.form("team_reset", clear_on_submit=True):
-            password = st.text_input(text("New password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
-            repeat = st.text_input(text("Confirm password"), type="password", max_chars=MAX_PASSWORD_LENGTH)
+            password = st.text_input(text("New password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
+            repeat = st.text_input(text("Confirm password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
             if st.form_submit_button(text("Set password"), type="primary"):
                 if password != repeat or not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
                     st.error(text("Enter matching passwords of at least {min} characters.").format(min=MIN_PASSWORD_LENGTH))

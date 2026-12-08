@@ -84,6 +84,8 @@ GERMAN = {
     "Account state:": "Kontostatus:",
     "Open latest test email link": "Link aus der letzten Test-E-Mail öffnen",
     "Refresh test mailbox": "Testpostfach aktualisieren",
+    "No valid test email link.": "Kein gültiger Link im Testpostfach.",
+    "Send a fresh test password link": "Neuen Test-Passwortlink senden",
     "Simulate recovery window expiring": "Ablauf des Wiederherstellungslinks simulieren",
     "Simulate six idle hours": "Sechs Stunden ohne Aktivität simulieren",
     "Disable test account": "Testkonto deaktivieren",
@@ -123,10 +125,8 @@ def _preference_switch(label, preference, off, on, save):
 
 
 def interface_switches(save_language=None, save_theme=None):
-    language, appearance, _ = st.columns([1.2, 1.6, 6], gap="small")
-    with language:
+    with st.container(horizontal=True, gap="medium", key="preference_switches"):
         _preference_switch("English", "language", "German", "English", save_language)
-    with appearance:
         _preference_switch(text("Dark mode"), "theme", "Light", "Dark", save_theme)
     css = (
         (Path(__file__).parent / "assets" / "dark-theme.css").read_text(encoding="utf-8")
