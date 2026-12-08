@@ -83,7 +83,11 @@ account to **Disabled** when it next checks that account.
 Users can sign in from several browsers. Signing out of the last connected
 session sets the account to **Inactive**. A disconnected browser stops counting
 as present after two minutes. Each session expires after six hours without app
-interaction. Background presence checks do not extend the session. To update Notion when
+interaction. Background presence checks do not extend the session.
+The team login keeps an opaque session token in a Secure, same-site browser
+cookie so refreshing the same app restores sign-in. PostgreSQL enforces the
+idle deadline and invalidates the token on sign-out. Serve the app over HTTPS
+outside local development. To update Notion when
 nobody is using the app, run the reconciliation command every minute from a
 scheduled host with the same secrets. Reapply the idempotent
 `auth_schema.sql` if upgrading from an earlier version of team authentication.

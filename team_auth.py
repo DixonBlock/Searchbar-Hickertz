@@ -2,11 +2,15 @@
 
 import hashlib
 import hmac
+import json
+import re
 import secrets
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formatdate
 from pathlib import Path
+from time import time
 from urllib.parse import urlencode, urlsplit
 
 import psycopg
@@ -32,9 +36,13 @@ SIGN_IN_STATES = ("Active", "Inactive")
 SETUP_STATES = (*SIGN_IN_STATES, "Unapproved")
 MIN_PASSWORD_LENGTH = 15
 MAX_PASSWORD_LENGTH = 1024
+SESSION_IDLE_SECONDS = 6 * 60 * 60
+SESSION_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 class TeamAuth:
+    cookie_name = "__Host-hickertz-session"
+
     def __init__(self, config):
         self.config = config
         self.source = config["notion_data_source_id"]
@@ -178,8 +186,8 @@ class TeamAuth:
                     session_token = secrets.token_urlsafe(32)
                     connection.execute(
                         """INSERT INTO app_sessions (token_hash, notion_id, expires_at, presence_until)
-                           VALUES (%s, %s, now() + interval '6 hours', now() + interval '2 minutes')""",
-                        (_token_hash(session_token), page_id),
+                           VALUES (%s, %s, now() + make_interval(secs => %s), now() + interval '2 minutes')""",
+                        (_token_hash(session_token), page_id, SESSION_IDLE_SECONDS),
                     )
                     if self._state(page) != "Active":
                         self._set_state(page, "Active")
@@ -243,6 +251,17 @@ class TeamAuth:
                FROM app_credentials WHERE notion_id=%s FOR UPDATE""", (page_id,),
         ).fetchone()
 
+    def find_browser_session(self, token):
+        if not SESSION_TOKEN_PATTERN.fullmatch(token):
+            return None
+        with self._connection() as connection:
+            entry = connection.execute(
+                """SELECT notion_id FROM app_sessions
+                   WHERE token_hash=%s AND expires_at > now()""",
+                (_token_hash(token),),
+            ).fetchone()
+        return (str(entry["notion_id"]), token) if entry else None
+
     def session_valid(self, session, *, activity=False):
         page_id, token = session
         with self._connection() as connection:
@@ -256,9 +275,9 @@ class TeamAuth:
             renewed = connection.execute(
                 """UPDATE app_sessions
                    SET presence_until=now() + interval '2 minutes',
-                       expires_at=CASE WHEN %s THEN now() + interval '6 hours' ELSE expires_at END
+                       expires_at=CASE WHEN %s THEN now() + make_interval(secs => %s) ELSE expires_at END
                    WHERE token_hash=%s AND notion_id=%s AND expires_at > now()""",
-                (activity, _token_hash(token), page_id),
+                (activity, SESSION_IDLE_SECONDS, _token_hash(token), page_id),
             ).rowcount
             if renewed and self._state(page) != "Active":
                 self._set_state(page, "Active")
@@ -297,18 +316,55 @@ def require_team_login(config):
         st.stop()
 
 
-def _show_login(auth):
+def _set_browser_cookie(name, token=None):
+    expires = formatdate(time() + SESSION_IDLE_SECONDS if token else 0, usegmt=True)
+    cookie = f"{name}={token or ''}; Expires={expires}; Path=/; Secure; SameSite=Strict"
+    # Streamlit exposes request cookies read-only. Only the opaque session token
+    # crosses this boundary. PostgreSQL retains its hash and enforces expiry.
+    st.html(f"<script>document.cookie = {json.dumps(cookie)};</script>", unsafe_allow_javascript=True)
+
+
+def clear_team_session():
+    st.session_state.clear()
+    st.session_state["_ignore_browser_session"] = True
+    st.session_state["_clear_browser_cookie"] = True
+
+
+def _show_signed_in(auth):
     session = st.session_state.get("_team_session")
+    browser_token = None
+    if not session and not st.session_state.get("_ignore_browser_session"):
+        cookie = st.context.cookies.get(auth.cookie_name)
+        if isinstance(cookie, str) and cookie:
+            browser_token = cookie
+            session = auth.find_browser_session(browser_token)
+
     if session and auth.session_valid(session, activity=True):
+        if browser_token:
+            language, theme = auth.interface_preferences(session[0])
+            st.session_state["_interface_language"] = language
+            st.session_state["_interface_theme"] = theme
+            st.session_state["_team_session"] = session
+        _set_browser_cookie(auth.cookie_name, session[1])
         interface_switches(
             save_language=lambda language: auth.save_language_preference(session[0], language),
             save_theme=lambda theme: auth.save_theme_preference(session[0], theme),
         )
         with st.sidebar:
             _show_session_controls(auth, session)
+        return True
+    if session or browser_token:
+        clear_team_session()
+    if st.session_state.pop("_clear_browser_cookie", False):
+        _set_browser_cookie(auth.cookie_name)
+
+    return False
+
+
+def _show_login(auth):
+    reset_requested = st.query_params.get("reset") or st.session_state.get("_password_reset_token")
+    if not reset_requested and _show_signed_in(auth):
         return
-    if session:
-        st.session_state.clear()
 
     interface_switches()
     st.title("Hickertz App")
@@ -401,13 +457,13 @@ def _show_session_controls(auth, session):
     try:
         if st.button(text("Sign out")):
             auth.sign_out(session)
-            st.session_state.clear()
+            clear_team_session()
             st.rerun()
         if not auth.session_valid(session):
-            st.session_state.clear()
+            clear_team_session()
             st.rerun()
     except (requests.RequestException, psycopg.Error, OSError, KeyError, ValueError):
-        st.session_state.clear()
+        clear_team_session()
         st.rerun()
 
 

@@ -8,7 +8,7 @@ import psycopg
 import streamlit as st
 from psycopg.rows import dict_row
 
-from team_auth import SETUP_STATES, TeamAuth, _show_login, _token_hash
+from team_auth import SETUP_STATES, TeamAuth, _show_login, _token_hash, clear_team_session
 from interface_language import text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +40,8 @@ def initialize():
 
 
 class StagingAuth(TeamAuth):
+    cookie_name = "__Host-hickertz-staging-session"
+
     def __init__(self):
         self.postgres = initialize()
 
@@ -139,7 +141,7 @@ def staging_gate():
         session = st.session_state.get("_team_session")
         if session:
             auth.sign_out(session)
-            st.session_state.clear()
+            clear_team_session()
         st.session_state.pop("_password_reset_token", None)
         st.session_state.pop("_register", None)
         st.query_params.pop("reset", None)
@@ -185,6 +187,6 @@ def staging_gate():
                 connection.execute("DELETE FROM staging_mail")
                 connection.execute("UPDATE staging_account SET state='Unapproved', language='German', theme='Light'")
             st.query_params.clear()
-            st.session_state.clear()
+            clear_team_session()
             st.rerun()
     _show_login(auth)
