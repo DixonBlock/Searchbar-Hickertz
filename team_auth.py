@@ -6,6 +6,7 @@ import secrets
 import smtplib
 import ssl
 from email.message import EmailMessage
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import psycopg
@@ -322,8 +323,9 @@ def _show_login(auth):
             min=MIN_PASSWORD_LENGTH, max=MAX_PASSWORD_LENGTH,
         ))
         with st.form("team_reset", clear_on_submit=True):
-            password = st.text_input(text("New password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
-            repeat = st.text_input(text("Confirm password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
+            with st.container(key="password_pair"):
+                password = st.text_input(text("New password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
+                repeat = st.text_input(text("Confirm password"), type="password", max_chars=MAX_PASSWORD_LENGTH, autocomplete="new-password")
             if st.form_submit_button(text("Set password"), type="primary"):
                 if password != repeat or not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
                     st.error(text("Enter matching passwords of at least {min} characters.").format(min=MIN_PASSWORD_LENGTH))
@@ -335,6 +337,7 @@ def _show_login(auth):
                         st.session_state["_password_updated"] = state
                         st.rerun()
                     st.error(text("This link is invalid or expired. Contact the app administrator."))
+        st.html(Path(__file__).parent / "assets" / "password-match.html", unsafe_allow_javascript=True)
         if st.button(text("Back to sign in"), type="tertiary"):
             st.session_state.pop("_password_reset_token", None)
             st.session_state.pop("_register", None)
